@@ -5,12 +5,33 @@ namespace UsageWidget.Services;
 
 public sealed class ClaudeUsageService
 {
+    private readonly ClaudeOAuthUsageClient _oauthClient = new();
+
     public static string CachePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "UsageWidget",
         "claude-usage.json");
 
     public async Task<UsageSnapshot> GetUsageAsync(CancellationToken cancellationToken = default)
+    {
+        var direct = await _oauthClient.GetUsageAsync(cancellationToken);
+        var cached = await GetCachedUsageAsync(cancellationToken);
+        if (!direct.IsAvailable)
+        {
+            return cached.IsAvailable ? cached : direct;
+        }
+
+        return direct with
+        {
+            Primary = PreserveReachedState(direct.Primary, cached.Primary),
+            Secondary = PreserveReachedState(direct.Secondary, cached.Secondary),
+            ModelSpecific = direct.ModelSpecific.Count > 0
+                ? direct.ModelSpecific
+                : cached.ModelSpecific
+        };
+    }
+
+    private static async Task<UsageSnapshot> GetCachedUsageAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(CachePath))
         {
@@ -65,6 +86,19 @@ public sealed class ClaudeUsageService
         {
             return Unavailable(TranslationService.Get("claudeCacheDenied"));
         }
+    }
+
+    private static UsageWindow? PreserveReachedState(UsageWindow? direct, UsageWindow? cached)
+    {
+        if (direct is null || direct.IsLimitReached || cached is not { IsLimitReached: true })
+        {
+            return direct;
+        }
+
+        var sameWindow = direct.ResetsAt is { } directReset &&
+                         cached.ResetsAt is { } cachedReset &&
+                         Math.Abs((directReset - cachedReset).TotalMinutes) < 1;
+        return sameWindow ? direct with { IsLimitReached = true } : direct;
     }
 
     private static IReadOnlyList<UsageWindow> ParseModelSpecificWindows(JsonElement limits)

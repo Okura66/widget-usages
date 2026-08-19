@@ -16,7 +16,7 @@ A small, always-on-top Windows 11 widget for monitoring Codex and Claude Code us
 - Draggable from any non-interactive area
 - Settings panel for provider visibility, language, Windows startup, Claude setup, and always-on-top mode
 - Saved window position and preferences
-- No telemetry and no direct access to OAuth token files
+- No telemetry; Claude credentials are read only in memory and never copied or logged
 
 ## Themes
 
@@ -53,7 +53,13 @@ Changing the active account with `codex logout` and `codex login` also changes t
 
 ### Claude Code
 
-Claude Code does not currently provide a supported standalone endpoint for querying individual Pro or Max plan limits. Instead, its official `statusLine` integration receives a `rate_limits` object after a session's first API response.
+The widget reads the OAuth access token managed by Claude Code in `~/.claude/.credentials.json` and polls Anthropic's usage endpoint every five minutes. The response provides the current five-hour and seven-day utilization and their reset timestamps, so the widget stays accurate after a reset and does not depend on an active terminal session.
+
+The token is kept in memory only for the request. It is never copied to the widget settings, cache, logs, or any third-party service. If Claude Code's token has expired, the widget can invoke the local Claude CLI once to let it refresh its own credentials before retrying. The direct endpoint is not part of Anthropic's documented public API and may change; the implementation follows the approach used by [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor/tree/main/src/poller).
+
+### Claude status-line fallback
+
+The optional `statusLine` bridge remains available as a fallback when direct polling is temporarily unavailable. It can also preserve rejection states and model-specific fields exposed by some Claude Code versions.
 
 The included bridge stores only quota percentages, reset timestamps, active rejection states, and an update timestamp in:
 
@@ -61,13 +67,13 @@ The included bridge stores only quota percentages, reset timestamps, active reje
 %LOCALAPPDATA%\UsageWidget\claude-usage.json
 ```
 
-Open **Settings → Configure Claude Code** in the widget, or run:
+Open **Settings → Install Claude fallback** in the widget, or run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\Install-ClaudeBridge.ps1
 ```
 
-The installer backs up `~/.claude/settings.json` before changing the `statusLine` command. Send at least one message in Claude Code afterward so the quota data reaches the local cache.
+The installer backs up `~/.claude/settings.json` before changing the `statusLine` command. Installing the fallback is optional; send at least one message in Claude Code afterward so fallback data reaches the local cache.
 
 When Claude rejects a request because a limit was reached, the bridge marks the matching window as blocked and keeps the last percentage Claude reported. It also merges concurrent session snapshots so an older agent cannot overwrite newer usage for the same reset window.
 
@@ -88,7 +94,7 @@ Open the gear menu to:
 - show or hide the Codex and Claude Code cards;
 - toggle always-on-top mode;
 - start the widget automatically when the current user signs in to Windows;
-- install the Claude Code status-line bridge.
+- install the optional Claude Code status-line fallback.
 
 The startup option writes a single `UsageWidget` value to `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It requires no administrator privileges and is removed when the option is disabled.
 
@@ -115,14 +121,14 @@ The output is written to `publish\`.
 ## Privacy and security
 
 - No telemetry is collected.
-- No OAuth token or credential file is read by the widget.
 - Codex authentication remains inside the local Codex app server.
-- Claude data is supplied by the configured `statusLine` process and cached locally.
-- The widget makes no direct calls to private or undocumented Claude endpoints.
+- Claude's OAuth token is read from the credential file managed by Claude Code, used only in memory, and never copied, cached, or logged.
+- Claude usage polling connects directly to `api.anthropic.com`; no token or usage data is sent to a project-owned backend or third party.
+- The optional status-line fallback caches only quota percentages, reset timestamps, active rejection states, and an update timestamp.
 
 ## Limitations
 
-- Claude data refreshes only when Claude Code invokes its status line, normally after activity in a session.
+- Claude's direct usage endpoint is undocumented and may change without notice; the status-line bridge is retained as a fallback.
 - Claude model-specific limits depend on fields supplied by the installed Claude Code version.
 - The binaries in GitHub Releases are unsigned.
 
