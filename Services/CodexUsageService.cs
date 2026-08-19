@@ -216,7 +216,8 @@ public sealed class CodexUsageService
             ? DateTimeOffset.FromUnixTimeSeconds(resetValue)
             : null;
 
-        return new UsageWindow(used, duration, resetsAt);
+        var isLimitReached = used >= 100 && resetsAt > DateTimeOffset.Now;
+        return new UsageWindow(used, duration, resetsAt, IsLimitReached: isLimitReached);
     }
 
     private static UsageSnapshot Unavailable(string error) =>

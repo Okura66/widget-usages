@@ -139,7 +139,12 @@ public sealed class ClaudeUsageService
             ? DateTimeOffset.FromUnixTimeSeconds(reset)
             : null;
 
-        return new UsageWindow((int)Math.Round(percent), duration, resetsAt, label);
+        var isLimitReached = window.TryGetProperty("status", out var statusElement) &&
+                             statusElement.ValueKind == JsonValueKind.String &&
+                             string.Equals(statusElement.GetString(), "rejected", StringComparison.OrdinalIgnoreCase) &&
+                             resetsAt > DateTimeOffset.Now;
+
+        return new UsageWindow((int)Math.Round(percent), duration, resetsAt, label, isLimitReached);
     }
 
     private static string ModelLabel(string model)

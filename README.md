@@ -38,7 +38,7 @@ Changing the active account with `codex logout` and `codex login` also changes t
 
 Claude Code does not currently provide a supported standalone endpoint for querying individual Pro or Max plan limits. Instead, its official `statusLine` integration receives a `rate_limits` object after a session's first API response.
 
-The included bridge stores only quota percentages, reset timestamps, and an update timestamp in:
+The included bridge stores only quota percentages, reset timestamps, active rejection states, and an update timestamp in:
 
 ```text
 %LOCALAPPDATA%\UsageWidget\claude-usage.json
@@ -51,6 +51,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Install-ClaudeBridge.ps1
 ```
 
 The installer backs up `~/.claude/settings.json` before changing the `statusLine` command. Send at least one message in Claude Code afterward so the quota data reaches the local cache.
+
+When Claude rejects a request because a limit was reached, the bridge marks the matching window as blocked and keeps the last percentage Claude reported. It also merges concurrent session snapshots so an older agent cannot overwrite newer usage for the same reset window.
 
 Claude Code currently guarantees the five-hour and seven-day fields only. Model-scoped limits, including Fable, are displayed automatically when they are present in `rate_limits`, but some Claude Code versions and plans may omit them even when the Claude desktop UI shows them.
 

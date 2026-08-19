@@ -103,8 +103,35 @@
                                                Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="2" Text="{Binding CodexHeadline}" FontSize="22"
-                                           FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Grid Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CodexHeadline}" FontSize="22" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CodexIsLimitReached}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Grid Width="25" Height="25" HorizontalAlignment="Right">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CodexIsLimitReached}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <TextBlock Text="🚫" FontFamily="Segoe UI Emoji" FontSize="22"
+                                                   Foreground="#FF8BE5C0"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
                             </Grid>
 
                             <StackPanel Grid.Row="1" Margin="0,10,0,0">
@@ -168,8 +195,35 @@
                                                Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="2" Text="{Binding ClaudeHeadline}" FontSize="22"
-                                           FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Grid Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ClaudeHeadline}" FontSize="22" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ClaudeIsLimitReached}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Grid Width="25" Height="25" HorizontalAlignment="Right">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ClaudeIsLimitReached}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <TextBlock Text="🚫" FontFamily="Segoe UI Emoji" FontSize="22"
+                                                   Foreground="#FFD97757"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
                             </Grid>
 
                             <StackPanel Grid.Row="1" Margin="0,10,0,0">

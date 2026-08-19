@@ -16,6 +16,8 @@ public sealed class MainViewModel : BindableBase
     private string _codexPlanText = TranslationService.Get("accountChatGPT");
     private string _footerText = TranslationService.Get("refreshing");
     private Brush _healthBrush = new SolidColorBrush(Color.FromRgb(116, 118, 114));
+    private bool _codexIsLimitReached;
+    private bool _claudeIsLimitReached;
 
     public QuotaRowViewModel CodexPrimary { get; } = new();
     public QuotaRowViewModel CodexSecondary { get; } = new();
@@ -51,6 +53,18 @@ public sealed class MainViewModel : BindableBase
     {
         get => _healthBrush;
         private set => SetProperty(ref _healthBrush, value);
+    }
+
+    public bool CodexIsLimitReached
+    {
+        get => _codexIsLimitReached;
+        private set => SetProperty(ref _codexIsLimitReached, value);
+    }
+
+    public bool ClaudeIsLimitReached
+    {
+        get => _claudeIsLimitReached;
+        private set => SetProperty(ref _claudeIsLimitReached, value);
     }
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
@@ -118,6 +132,8 @@ public sealed class MainViewModel : BindableBase
         CodexPrimary.Apply(snapshot.Primary, unavailable, showWhenUnavailable: !snapshot.IsAvailable);
         CodexSecondary.Apply(snapshot.Secondary, unavailable, showWhenUnavailable: false);
         var headlineWindow = snapshot.Primary ?? snapshot.Secondary;
+        var reachedWindow = FirstReachedWindow(snapshot.Primary, snapshot.Secondary);
+        CodexIsLimitReached = reachedWindow is not null;
         CodexHeadline = headlineWindow is null ? "—" : $"{headlineWindow.UsedPercent} %";
         CodexPlanText = string.IsNullOrWhiteSpace(snapshot.Plan)
             ? TranslationService.Get("accountChatGPT")
@@ -141,8 +157,20 @@ public sealed class MainViewModel : BindableBase
         }
 
         var headlineWindow = snapshot.Primary ?? snapshot.Secondary ?? snapshot.ModelSpecific.FirstOrDefault();
+        var reachedWindow = FirstReachedWindow(snapshot.Primary, snapshot.Secondary, snapshot.ModelSpecific);
+        ClaudeIsLimitReached = reachedWindow is not null;
         ClaudeHeadline = headlineWindow is null ? "—" : $"{headlineWindow.UsedPercent} %";
     }
+
+    private static UsageWindow? FirstReachedWindow(
+        UsageWindow? primary,
+        UsageWindow? secondary,
+        IReadOnlyList<UsageWindow>? additional = null) =>
+        primary is { IsLimitReached: true }
+            ? primary
+            : secondary is { IsLimitReached: true }
+                ? secondary
+                : additional?.FirstOrDefault(window => window.IsLimitReached);
 
     private static string FriendlyError(string? error, string fallback)
     {

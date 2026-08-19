@@ -4,7 +4,8 @@ public sealed record UsageWindow(
     int UsedPercent,
     long? WindowDurationMinutes,
     DateTimeOffset? ResetsAt,
-    string? Label = null);
+    string? Label = null,
+    bool IsLimitReached = false);
 
 public sealed record UsageSnapshot(
     string Provider,

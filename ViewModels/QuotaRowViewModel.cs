@@ -12,6 +12,7 @@ public sealed class QuotaRowViewModel : BindableBase
     private string _resetText = TranslationService.Get("waitingForData");
     private DateTimeOffset? _resetsAt;
     private bool _available;
+    private bool _isLimitReached;
     private Visibility _visibility = Visibility.Visible;
 
     public double Percent
@@ -51,6 +52,7 @@ public sealed class QuotaRowViewModel : BindableBase
             : Visibility.Collapsed;
         _available = window is not null;
         _resetsAt = window?.ResetsAt;
+        _isLimitReached = window?.IsLimitReached == true;
 
         if (window is null)
         {
@@ -61,8 +63,10 @@ public sealed class QuotaRowViewModel : BindableBase
             return;
         }
 
-        Percent = Math.Clamp(window.UsedPercent, 0, 100);
-        PercentText = TranslationService.Format("percentUsed", Percent);
+        Percent = window.IsLimitReached ? 100 : Math.Clamp(window.UsedPercent, 0, 100);
+        PercentText = window.IsLimitReached
+            ? TranslationService.Get("limitReached")
+            : TranslationService.Format("percentUsed", Percent);
         Label = string.IsNullOrWhiteSpace(window.Label)
             ? FormatWindowLabel(window.WindowDurationMinutes)
             : window.Label;
@@ -90,20 +94,20 @@ public sealed class QuotaRowViewModel : BindableBase
         else if (remaining < TimeSpan.FromHours(1))
         {
             ResetText = TranslationService.Format(
-                "resetMinutes",
+                _isLimitReached ? "limitReachedMinutes" : "resetMinutes",
                 Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes)));
         }
         else if (remaining < TimeSpan.FromDays(1))
         {
             ResetText = TranslationService.Format(
-                "resetHours",
+                _isLimitReached ? "limitReachedHours" : "resetHours",
                 (int)remaining.TotalHours,
                 remaining.Minutes);
         }
         else
         {
             ResetText = TranslationService.Format(
-                "resetDate",
+                _isLimitReached ? "limitReachedDate" : "resetDate",
                 _resetsAt.Value.ToLocalTime().ToString("ddd d MMM · HH:mm"));
         }
     }

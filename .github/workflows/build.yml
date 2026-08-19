@@ -44,6 +44,10 @@ jobs:
 
           if ($failed) { exit 1 }
 
+      - name: Test Claude status-line bridge
+        shell: powershell
+        run: .\tests\ClaudeStatuslineBridge.Tests.ps1
+
       - name: Validate translations
         shell: pwsh
         run: |
