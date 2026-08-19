@@ -11,11 +11,28 @@ A small, always-on-top Windows 11 widget for monitoring Codex and Claude Code us
 - Codex rolling and weekly usage limits
 - Claude Code five-hour and weekly usage limits
 - Model-scoped Claude limits such as Fable, Opus, or Sonnet when Claude Code exposes them
+- Five built-in themes with live switching from Settings
 - Local reset countdowns and automatic refresh every five minutes
 - Draggable from any non-interactive area
 - Settings panel for provider visibility, language, Windows startup, Claude setup, and always-on-top mode
 - Saved window position and preferences
 - No telemetry and no direct access to OAuth token files
+
+## Themes
+
+Choose a theme from **Settings → Theme**. The selection is applied immediately and saved locally.
+
+| Graphite Aurora | Midnight Blue |
+| --- | --- |
+| ![Graphite Aurora theme](artifacts/theme-previews/graphite.png) | ![Midnight Blue theme](artifacts/theme-previews/midnight.png) |
+
+| Warm Ember | Frost Light |
+| --- | --- |
+| ![Warm Ember theme](artifacts/theme-previews/ember.png) | ![Frost Light theme](artifacts/theme-previews/frost.png) |
+
+| Violet Noir |
+| --- |
+| ![Violet Noir theme](artifacts/theme-previews/violet.png) |
 
 ## Download
 
@@ -67,6 +84,7 @@ Claude Code currently guarantees the five-hour and seven-day fields only. Model-
 Open the gear menu to:
 
 - switch between English, French, and Spanish;
+- switch between Graphite Aurora, Midnight Blue, Warm Ember, Frost Light, and Violet Noir;
 - show or hide the Codex and Claude Code cards;
 - toggle always-on-top mode;
 - start the widget automatically when the current user signs in to Windows;

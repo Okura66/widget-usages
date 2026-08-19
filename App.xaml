@@ -11,12 +11,20 @@
         <SolidColorBrush x:Key="CardBrush" Color="#B5222427" />
         <SolidColorBrush x:Key="CardBorderBrush" Color="#19FFFFFF" />
         <SolidColorBrush x:Key="TrackBrush" Color="#FF34373A" />
+        <SolidColorBrush x:Key="WindowBrush" Color="#F4161719" />
+        <SolidColorBrush x:Key="WindowBorderBrush" Color="#28FFFFFF" />
+        <SolidColorBrush x:Key="AmbientTopBrush" Color="#1438D9A9" />
+        <SolidColorBrush x:Key="AmbientBottomBrush" Color="#16D97757" />
+        <SolidColorBrush x:Key="SettingsPanelBrush" Color="#FF202225" />
+        <SolidColorBrush x:Key="SettingsBorderBrush" Color="#32FFFFFF" />
+        <SolidColorBrush x:Key="SeparatorBrush" Color="#24FFFFFF" />
+        <Color x:Key="WindowShadowColor">#FF000000</Color>
 
         <Style x:Key="IconButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="30" />
             <Setter Property="Height" Value="30" />
             <Setter Property="Margin" Value="2,0" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
@@ -31,7 +39,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Surface" Property="Background" Value="#18FFFFFF" />
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Surface" Property="Background" Value="#28FFFFFF" />
@@ -44,7 +52,7 @@
 
         <Style x:Key="CompactButtonStyle" TargetType="Button">
             <Setter Property="Padding" Value="9,5" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="10" />
@@ -61,7 +69,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Surface" Property="Background" Value="#18FFFFFF" />
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Surface" Property="Background" Value="#28FFFFFF" />
@@ -73,7 +81,7 @@
         </Style>
 
         <Style x:Key="SettingsCheckBoxStyle" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Margin" Value="0,5" />
             <Setter Property="Cursor" Value="Hand" />
@@ -92,7 +100,7 @@
             <Setter Property="Height" Value="5" />
             <Setter Property="Minimum" Value="0" />
             <Setter Property="Maximum" Value="100" />
-            <Setter Property="Background" Value="{StaticResource TrackBrush}" />
+            <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>

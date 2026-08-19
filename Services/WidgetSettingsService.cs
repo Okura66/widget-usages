@@ -8,6 +8,7 @@ public sealed record WidgetSettings
     public double? Top { get; init; }
     public bool Topmost { get; init; } = true;
     public string Language { get; init; } = "en";
+    public string Theme { get; init; } = ThemeService.DefaultTheme;
     public bool ShowCodex { get; init; } = true;
     public bool ShowClaude { get; init; } = true;
 }

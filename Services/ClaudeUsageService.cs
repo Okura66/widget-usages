@@ -139,6 +139,11 @@ public sealed class ClaudeUsageService
             ? DateTimeOffset.FromUnixTimeSeconds(reset)
             : null;
 
+        if (resetsAt <= DateTimeOffset.Now)
+        {
+            return null;
+        }
+
         var isLimitReached = window.TryGetProperty("status", out var statusElement) &&
                              statusElement.ValueKind == JsonValueKind.String &&
                              string.Equals(statusElement.GetString(), "rejected", StringComparison.OrdinalIgnoreCase) &&

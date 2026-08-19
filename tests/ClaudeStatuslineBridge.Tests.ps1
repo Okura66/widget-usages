@@ -85,6 +85,19 @@ try {
     Assert-Equal $null $cache.rateLimits.five_hour.status 'A new rolling window must clear the previous rejection.'
     Assert-Equal 3 $cache.rateLimits.seven_day.used_percentage 'A newer weekly observation must be retained.'
 
+    Remove-Item -LiteralPath $cachePath -Force
+    $expiredReset = [DateTimeOffset]::UtcNow.AddMinutes(-5).ToUnixTimeSeconds()
+    Invoke-Bridge @{
+        rate_limits = @{
+            five_hour = @{ used_percentage = 22; resets_at = $expiredReset }
+            seven_day = @{ used_percentage = 3; resets_at = $reset + 604800 }
+        }
+    } | Out-Null
+
+    $cache = Get-Content -Raw -LiteralPath $cachePath | ConvertFrom-Json
+    Assert-Equal $null $cache.rateLimits.five_hour 'An expired rolling window must not remain visible.'
+    Assert-Equal 3 $cache.rateLimits.seven_day.used_percentage 'Removing an expired window must preserve active limits.'
+
     Write-Host 'Claude status-line bridge tests passed.' -ForegroundColor Green
 }
 finally {

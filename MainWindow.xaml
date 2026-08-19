@@ -16,24 +16,25 @@
         ShowInTaskbar="True"
         Topmost="True"
         FontFamily="{StaticResource UiFont}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         Loaded="Window_Loaded"
         LocationChanged="Window_LocationChanged"
         Closing="Window_Closing">
     <Grid Margin="14" MouseLeftButtonDown="Window_MouseLeftButtonDown">
         <Border CornerRadius="28"
-                Background="#F4161719"
-                BorderBrush="#28FFFFFF"
+                Background="{DynamicResource WindowBrush}"
+                BorderBrush="{DynamicResource WindowBorderBrush}"
                 BorderThickness="1">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="28" Direction="270" ShadowDepth="8" Opacity="0.42" Color="#FF000000" />
+                <DropShadowEffect BlurRadius="28" Direction="270" ShadowDepth="8" Opacity="0.42"
+                                  Color="{DynamicResource WindowShadowColor}" />
             </Border.Effect>
 
             <Grid ClipToBounds="True">
                 <Ellipse Width="210" Height="210" HorizontalAlignment="Right" VerticalAlignment="Top"
-                         Margin="0,-120,-100,0" Fill="#1438D9A9" IsHitTestVisible="False" />
+                         Margin="0,-120,-100,0" Fill="{DynamicResource AmbientTopBrush}" IsHitTestVisible="False" />
                 <Ellipse Width="190" Height="190" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                         Margin="-100,0,0,-118" Fill="#16D97757" IsHitTestVisible="False" />
+                         Margin="-100,0,0,-118" Fill="{DynamicResource AmbientBottomBrush}" IsHitTestVisible="False" />
 
                 <Grid Margin="20,14,20,18">
                     <Grid.RowDefinitions>
@@ -47,7 +48,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="9" Height="9" CornerRadius="5" Background="#FF8BE5C0" Margin="0,0,10,0" />
                             <TextBlock Text="{DynamicResource appLabel}" FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -72,8 +73,8 @@
 
                     <!-- Codex -->
                     <Border x:Name="CodexCard" Grid.Row="1" Margin="0,3,0,7" Padding="16,14"
-                            CornerRadius="20" Background="{StaticResource CardBrush}"
-                            BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
+                            CornerRadius="20" Background="{DynamicResource CardBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="44" />
@@ -100,7 +101,7 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource codexTitle}" FontWeight="SemiBold" FontSize="15" />
                                     <TextBlock Text="{Binding CodexPlanText}" FontSize="11"
-                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
+                                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
 
                                 <Grid Grid.Column="2" VerticalAlignment="Center">
@@ -134,39 +135,40 @@
                                 </Grid>
                             </Grid>
 
-                            <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                            <StackPanel Grid.Row="1" Margin="0,10,0,0"
+                                        Visibility="{Binding CodexPrimary.Visibility}">
                                 <Grid>
                                     <TextBlock Text="{Binding CodexPrimary.Label}" FontSize="11"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
                                     <TextBlock Text="{Binding CodexPrimary.PercentText}" FontSize="11" FontWeight="SemiBold"
                                                HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding CodexPrimary.Percent, Mode=OneWay}"
                                              Foreground="#FF8BE5C0" Margin="0,6,0,0" />
                                 <TextBlock Text="{Binding CodexPrimary.ResetText}" FontSize="10"
-                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0" />
+                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
                             </StackPanel>
 
                             <StackPanel Grid.Row="2" Margin="0,9,0,0"
                                         Visibility="{Binding CodexSecondary.Visibility}">
                                 <Grid>
                                     <TextBlock Text="{Binding CodexSecondary.Label}" FontSize="11"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
                                     <TextBlock Text="{Binding CodexSecondary.PercentText}" FontSize="11" FontWeight="SemiBold"
                                                HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding CodexSecondary.Percent, Mode=OneWay}"
                                              Foreground="#FF8BE5C0" Margin="0,6,0,0" />
                                 <TextBlock Text="{Binding CodexSecondary.ResetText}" FontSize="10"
-                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0" />
+                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
 
                     <!-- Claude Code -->
                     <Border x:Name="ClaudeCard" Grid.Row="2" Margin="0,7,0,3" Padding="16,14"
-                            CornerRadius="20" Background="{StaticResource CardBrush}"
-                            BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
+                            CornerRadius="20" Background="{DynamicResource CardBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="44" />
@@ -192,7 +194,7 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource claudeTitle}" FontWeight="SemiBold" FontSize="15" />
                                     <TextBlock Text="{DynamicResource claudeSubtitle}" FontSize="11"
-                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
+                                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
 
                                 <Grid Grid.Column="2" VerticalAlignment="Center">
@@ -226,17 +228,18 @@
                                 </Grid>
                             </Grid>
 
-                            <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                            <StackPanel Grid.Row="1" Margin="0,10,0,0"
+                                        Visibility="{Binding ClaudePrimary.Visibility}">
                                 <Grid>
                                     <TextBlock Text="{Binding ClaudePrimary.Label}" FontSize="11"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
                                     <TextBlock Text="{Binding ClaudePrimary.PercentText}" FontSize="11" FontWeight="SemiBold"
                                                HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding ClaudePrimary.Percent, Mode=OneWay}"
                                              Foreground="#FFD97757" Margin="0,6,0,0" />
                                 <TextBlock Text="{Binding ClaudePrimary.ResetText}" FontSize="10"
-                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0" />
+                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
                             </StackPanel>
 
                             <StackPanel Grid.Row="2">
@@ -244,14 +247,14 @@
                                             Visibility="{Binding ClaudeSecondary.Visibility}">
                                     <Grid>
                                         <TextBlock Text="{Binding ClaudeSecondary.Label}" FontSize="11"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                                         <TextBlock Text="{Binding ClaudeSecondary.PercentText}" FontSize="11" FontWeight="SemiBold"
                                                    HorizontalAlignment="Right" />
                                     </Grid>
                                     <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding ClaudeSecondary.Percent, Mode=OneWay}"
                                                  Foreground="#FFD97757" Margin="0,6,0,0" />
                                     <TextBlock Text="{Binding ClaudeSecondary.ResetText}" FontSize="10"
-                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0" />
+                                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
                                 </StackPanel>
 
                                 <ItemsControl ItemsSource="{Binding ClaudeModelLimits}">
@@ -260,14 +263,14 @@
                                             <StackPanel Margin="0,9,0,0">
                                                 <Grid>
                                                     <TextBlock Text="{Binding Label}" FontSize="11"
-                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding PercentText}" FontSize="11" FontWeight="SemiBold"
                                                                HorizontalAlignment="Right" />
                                                 </Grid>
                                                 <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding Percent, Mode=OneWay}"
                                                              Foreground="#FFF0A98C" Margin="0,6,0,0" />
                                                 <TextBlock Text="{Binding ResetText}" FontSize="10"
-                                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0" />
+                                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -280,7 +283,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Ellipse Width="6" Height="6" Fill="{Binding HealthBrush}" Margin="0,0,8,0" />
                             <TextBlock Text="{Binding FooterText}" FontSize="10"
-                                       Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
                 </Grid>
@@ -296,8 +299,8 @@
                PopupAnimation="Fade"
                StaysOpen="False">
             <Border Width="276" Padding="16"
-                    Background="#FF202225"
-                    BorderBrush="#32FFFFFF"
+                    Background="{DynamicResource SettingsPanelBrush}"
+                    BorderBrush="{DynamicResource SettingsBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="16">
                 <Border.Effect>
@@ -309,7 +312,7 @@
                                FontSize="15" FontWeight="SemiBold" Margin="0,0,0,14" />
 
                     <TextBlock Text="{DynamicResource languageLabel}"
-                               FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
+                               FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="0,0,0,6" />
                     <ComboBox x:Name="LanguageComboBox"
                               Style="{StaticResource SettingsComboBoxStyle}"
@@ -319,7 +322,20 @@
                         <ComboBoxItem Tag="es" Content="Español" />
                     </ComboBox>
 
-                    <Separator Margin="0,14,0,8" Background="#24FFFFFF" />
+                    <TextBlock Text="{DynamicResource themeLabel}"
+                               FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="0,12,0,6" />
+                    <ComboBox x:Name="ThemeComboBox"
+                              Style="{StaticResource SettingsComboBoxStyle}"
+                              SelectionChanged="ThemeComboBox_SelectionChanged">
+                        <ComboBoxItem Tag="graphite" Content="{DynamicResource themeGraphite}" />
+                        <ComboBoxItem Tag="midnight" Content="{DynamicResource themeMidnight}" />
+                        <ComboBoxItem Tag="ember" Content="{DynamicResource themeEmber}" />
+                        <ComboBoxItem Tag="frost" Content="{DynamicResource themeFrost}" />
+                        <ComboBoxItem Tag="violet" Content="{DynamicResource themeViolet}" />
+                    </ComboBox>
+
+                    <Separator Margin="0,14,0,8" Background="{DynamicResource SeparatorBrush}" />
 
                     <CheckBox x:Name="AlwaysOnTopCheckBox"
                               Style="{StaticResource SettingsCheckBoxStyle}"
@@ -347,7 +363,7 @@
 
                     <TextBlock Text="{DynamicResource settingsPrivacy}"
                                FontSize="10" TextWrapping="Wrap"
-                               Foreground="{StaticResource TextMutedBrush}"
+                               Foreground="{DynamicResource TextMutedBrush}"
                                Margin="2,11,2,0" />
                 </StackPanel>
             </Border>

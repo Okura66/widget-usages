@@ -154,6 +154,19 @@ public partial class MainWindow : Window
         await RefreshAsync();
     }
 
+    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_applyingSettings || ThemeComboBox.SelectedItem is not ComboBoxItem item || item.Tag is not string theme)
+        {
+            return;
+        }
+
+        theme = ThemeService.Normalize(theme);
+        ThemeService.Apply(theme);
+        _settings = _settings with { Theme = theme };
+        SaveSettings();
+    }
+
     private void SettingsCheckBox_Click(object sender, RoutedEventArgs e)
     {
         if (_applyingSettings)
@@ -228,6 +241,12 @@ public partial class MainWindow : Window
                     item.Tag as string,
                     TranslationService.CurrentLanguage,
                     StringComparison.OrdinalIgnoreCase));
+            ThemeComboBox.SelectedItem = ThemeComboBox.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(
+                    item.Tag as string,
+                    ThemeService.Normalize(_settings.Theme),
+                    StringComparison.OrdinalIgnoreCase));
             ApplyProviderVisibility();
         }
         finally
@@ -278,6 +297,9 @@ public partial class MainWindow : Window
             Top = Top,
             Topmost = Topmost,
             Language = TranslationService.CurrentLanguage,
+            Theme = ThemeComboBox.SelectedItem is ComboBoxItem themeItem && themeItem.Tag is string theme
+                ? ThemeService.Normalize(theme)
+                : ThemeService.DefaultTheme,
             ShowCodex = ShowCodexCheckBox.IsChecked == true,
             ShowClaude = ShowClaudeCheckBox.IsChecked == true
         };

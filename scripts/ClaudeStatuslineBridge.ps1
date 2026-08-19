@@ -154,6 +154,20 @@ function Merge-PreviousActiveLimits {
     }
 }
 
+function Remove-ExpiredLimits {
+    param([object] $RateLimits)
+
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    foreach ($property in @($RateLimits.PSObject.Properties)) {
+        $reset = 0L
+        if ($null -ne $property.Value -and
+            [long]::TryParse([string]$property.Value.resets_at, [ref]$reset) -and
+            $reset -le $now) {
+            $RateLimits.PSObject.Properties.Remove($property.Name)
+        }
+    }
+}
+
 try {
     $inputJson = [Console]::In.ReadToEnd()
     if ([string]::IsNullOrWhiteSpace($inputJson)) {
@@ -176,6 +190,7 @@ try {
     if ($null -ne $rejection) {
         Set-RejectedWindow $rateLimits $rejection
     }
+    Remove-ExpiredLimits $rateLimits
 
     $mutex = [Threading.Mutex]::new($false, 'Local\UsageWidget-ClaudeUsageCache')
     $lockTaken = $false
