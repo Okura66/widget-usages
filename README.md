@@ -1,5 +1,7 @@
 # Usage Widget
 
+<img src="Assets/AppIcon.png" alt="Usage Widget mascot" width="96">
+
 A small, always-on-top Windows 11 widget for monitoring Codex and Claude Code usage limits at a glance.
 
 ![Usage Widget screenshot](artifacts/widget-preview.png)
