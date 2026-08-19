@@ -7,8 +7,26 @@ namespace UsageWidget.Services;
 public sealed class CodexUsageService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan ResetlessCacheLifetime = TimeSpan.FromMinutes(15);
+
+    private static string CachePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "UsageWidget",
+        "codex-usage.json");
 
     public async Task<UsageSnapshot> GetUsageAsync(CancellationToken cancellationToken = default)
+    {
+        var snapshot = await GetLiveUsageAsync(cancellationToken);
+        if (snapshot.IsAvailable)
+        {
+            SaveCachedUsage(snapshot);
+            return snapshot;
+        }
+
+        return CachedOrUnavailable(snapshot);
+    }
+
+    private static async Task<UsageSnapshot> GetLiveUsageAsync(CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -189,7 +207,9 @@ public sealed class CodexUsageService
             ? planElement.GetString()
             : null;
 
-        return new UsageSnapshot("Codex", plan, primary, secondary, DateTimeOffset.Now);
+        return primary is null && secondary is null
+            ? Unavailable(TranslationService.Get("codexNoQuota"))
+            : new UsageSnapshot("Codex", plan, primary, secondary, DateTimeOffset.Now);
     }
 
     private static UsageWindow? TryParseWindow(JsonElement parent, string name)
@@ -221,7 +241,102 @@ public sealed class CodexUsageService
     }
 
     private static UsageSnapshot Unavailable(string error) =>
-        new("Codex", null, null, null, DateTimeOffset.Now, error);
+        new("Codex", null, null, null, DateTimeOffset.Now, error) { IsStale = true };
+
+    private static void SaveCachedUsage(UsageSnapshot snapshot)
+    {
+        var directory = Path.GetDirectoryName(CachePath)!;
+        var temporaryPath = $"{CachePath}.{Environment.ProcessId}.tmp";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var cache = new CodexUsageCache(
+                snapshot.UpdatedAt,
+                snapshot.Plan,
+                snapshot.Primary,
+                snapshot.Secondary);
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(cache, JsonOptions));
+            File.Move(temporaryPath, CachePath, overwrite: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static UsageSnapshot CachedOrUnavailable(UsageSnapshot unavailable)
+    {
+        try
+        {
+            if (!File.Exists(CachePath))
+            {
+                return unavailable;
+            }
+
+            var cache = JsonSerializer.Deserialize<CodexUsageCache>(File.ReadAllText(CachePath), JsonOptions);
+            if (cache is null)
+            {
+                return unavailable;
+            }
+
+            var primary = KeepCachedWindow(cache.Primary, cache.UpdatedAt);
+            var secondary = KeepCachedWindow(cache.Secondary, cache.UpdatedAt);
+            if (primary is null && secondary is null)
+            {
+                return unavailable;
+            }
+
+            return new UsageSnapshot(
+                "Codex",
+                cache.Plan,
+                primary,
+                secondary,
+                cache.UpdatedAt,
+                unavailable.Error)
+            {
+                IsStale = true
+            };
+        }
+        catch (IOException)
+        {
+            return unavailable;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return unavailable;
+        }
+        catch (JsonException)
+        {
+            return unavailable;
+        }
+    }
+
+    private static UsageWindow? KeepCachedWindow(UsageWindow? window, DateTimeOffset updatedAt)
+    {
+        if (window is null)
+        {
+            return null;
+        }
+
+        return window.ResetsAt is { } reset
+            ? reset > DateTimeOffset.Now ? window : null
+            : updatedAt > DateTimeOffset.Now - ResetlessCacheLifetime ? window : null;
+    }
 
     private static string CleanMessage(string message)
     {
@@ -236,4 +351,9 @@ public sealed class CodexUsageService
             : message.Trim();
     }
 
+    private sealed record CodexUsageCache(
+        DateTimeOffset UpdatedAt,
+        string? Plan,
+        UsageWindow? Primary,
+        UsageWindow? Secondary);
 }

@@ -10,16 +10,37 @@ namespace UsageWidget.Services;
 internal sealed class ClaudeOAuthUsageClient
 {
     private const string UsageUrl = "https://api.anthropic.com/api/oauth/usage";
+    private const string CacheOnlyEnvironmentVariable = "USAGE_WIDGET_CLAUDE_CACHE_ONLY";
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ResetlessCacheLifetime = TimeSpan.FromMinutes(15);
+    private static readonly HashSet<string> TechnicalModelBuckets = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "all", "cowork", "oauth_apps", "omelette", "overage_included"
+    };
     private static readonly HttpClient HttpClient = CreateHttpClient();
+    private static DateTimeOffset _retryAfter = DateTimeOffset.MinValue;
+
+    private static string CachePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "UsageWidget",
+        "claude-direct-usage.json");
 
     public async Task<UsageSnapshot> GetUsageAsync(CancellationToken cancellationToken)
     {
+        if (string.Equals(
+                Environment.GetEnvironmentVariable(CacheOnlyEnvironmentVariable),
+                "1",
+                StringComparison.Ordinal) ||
+            DateTimeOffset.UtcNow < _retryAfter)
+        {
+            return CachedOrUnavailable(TranslationService.Get("claudeDirectRateLimited"));
+        }
+
         var credentials = ReadCredentials();
         if (credentials is null)
         {
-            return Unavailable(TranslationService.Get("claudeCredentialsMissing"));
+            return CachedOrUnavailable(TranslationService.Get("claudeCredentialsMissing"));
         }
 
         var refreshAttempted = false;
@@ -30,7 +51,7 @@ internal sealed class ClaudeOAuthUsageClient
             if (credentials is null ||
                 credentials.ExpiresAt is { } refreshedExpiry && refreshedExpiry <= DateTimeOffset.UtcNow)
             {
-                return Unavailable(TranslationService.Get("claudeAuthenticationRequired"));
+                return CachedOrUnavailable(TranslationService.Get("claudeAuthenticationRequired"));
             }
         }
 
@@ -69,39 +90,158 @@ internal sealed class ClaudeOAuthUsageClient
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 return new FetchResult(
-                    Unavailable(TranslationService.Get("claudeAuthenticationRequired")),
+                    CachedOrUnavailable(TranslationService.Get("claudeAuthenticationRequired")),
                     AuthRequired: true);
+            }
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _retryAfter = GetRetryAfter(response);
+                return new FetchResult(
+                    CachedOrUnavailable(TranslationService.Get("claudeDirectRateLimited")),
+                    AuthRequired: false);
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 return new FetchResult(
-                    Unavailable(TranslationService.Get("claudeDirectUnavailable")),
+                    CachedOrUnavailable(TranslationService.Get("claudeDirectUnavailable")),
                     AuthRequired: false);
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token);
-            return new FetchResult(ParseUsage(document.RootElement), AuthRequired: false);
+            var snapshot = ParseUsage(document.RootElement);
+            if (snapshot.IsAvailable)
+            {
+                SaveCachedUsage(snapshot);
+            }
+
+            return new FetchResult(snapshot, AuthRequired: false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new FetchResult(
-                Unavailable(TranslationService.Get("claudeDirectTimeout")),
+                CachedOrUnavailable(TranslationService.Get("claudeDirectTimeout")),
                 AuthRequired: false);
         }
         catch (HttpRequestException)
         {
             return new FetchResult(
-                Unavailable(TranslationService.Get("claudeDirectUnavailable")),
+                CachedOrUnavailable(TranslationService.Get("claudeDirectUnavailable")),
                 AuthRequired: false);
         }
         catch (JsonException)
         {
             return new FetchResult(
-                Unavailable(TranslationService.Get("claudeDirectInvalidResponse")),
+                CachedOrUnavailable(TranslationService.Get("claudeDirectInvalidResponse")),
                 AuthRequired: false);
         }
+    }
+
+    private static DateTimeOffset GetRetryAfter(HttpResponseMessage response)
+    {
+        var retryAfter = response.Headers.RetryAfter;
+        if (retryAfter?.Date is { } date)
+        {
+            return date;
+        }
+
+        return DateTimeOffset.UtcNow + (retryAfter?.Delta ?? TimeSpan.FromMinutes(2));
+    }
+
+    private static void SaveCachedUsage(UsageSnapshot snapshot)
+    {
+        var directory = Path.GetDirectoryName(CachePath)!;
+        var temporaryPath = $"{CachePath}.{Environment.ProcessId}.tmp";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var cache = new DirectUsageCache(
+                snapshot.UpdatedAt,
+                snapshot.Primary,
+                snapshot.Secondary,
+                snapshot.ModelSpecific.ToArray());
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(cache));
+            File.Move(temporaryPath, CachePath, overwrite: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static UsageSnapshot CachedOrUnavailable(string error)
+    {
+        try
+        {
+            if (!File.Exists(CachePath))
+            {
+                return Unavailable(error);
+            }
+
+            var cache = JsonSerializer.Deserialize<DirectUsageCache>(File.ReadAllText(CachePath));
+            if (cache is null)
+            {
+                return Unavailable(error);
+            }
+
+            var primary = KeepCachedWindow(cache.Primary, cache.UpdatedAt);
+            var secondary = KeepCachedWindow(cache.Secondary, cache.UpdatedAt);
+            var models = (cache.ModelSpecific ?? [])
+                .Select(window => KeepCachedWindow(window, cache.UpdatedAt))
+                .OfType<UsageWindow>()
+                .ToArray();
+            if (primary is null && secondary is null && models.Length == 0)
+            {
+                return Unavailable(error);
+            }
+
+            return new UsageSnapshot("Claude Code", null, primary, secondary, cache.UpdatedAt, error)
+            {
+                ModelSpecific = models,
+                IsStale = true
+            };
+        }
+        catch (IOException)
+        {
+            return Unavailable(error);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unavailable(error);
+        }
+        catch (JsonException)
+        {
+            return Unavailable(error);
+        }
+    }
+
+    private static UsageWindow? KeepCachedWindow(UsageWindow? window, DateTimeOffset updatedAt)
+    {
+        if (window is null)
+        {
+            return null;
+        }
+
+        return window.ResetsAt is { } reset
+            ? reset > DateTimeOffset.Now ? window : null
+            : updatedAt > DateTimeOffset.Now - ResetlessCacheLifetime ? window : null;
     }
 
     private static UsageSnapshot ParseUsage(JsonElement root)
@@ -114,6 +254,7 @@ internal sealed class ClaudeOAuthUsageClient
         var fiveHour = TryParseWindow(root, "five_hour", 300);
         var sevenDay = TryParseWindow(root, "seven_day", 10_080);
         var modelSpecific = new List<UsageWindow>();
+        var seenModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var property in root.EnumerateObject())
         {
@@ -125,13 +266,66 @@ internal sealed class ClaudeOAuthUsageClient
             }
 
             var model = property.Name[prefix.Length..];
-            if (model is "oauth_apps" or "cowork" ||
-                TryParseWindow(root, property.Name, 10_080, ModelLabel(model)) is not { } window)
+            var window = TryParseWindow(root, property.Name, 10_080, ModelLabel(model));
+            if (IsTechnicalModelBucket(model) || window is null || !seenModels.Add(model))
             {
                 continue;
             }
 
             modelSpecific.Add(window);
+        }
+
+        if (root.TryGetProperty("limits", out var limits) && limits.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var limit in limits.EnumerateArray())
+            {
+                if (limit.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                var kind = GetString(limit, "kind");
+                var group = GetString(limit, "group");
+                if (fiveHour is null && string.Equals(kind, "session", StringComparison.OrdinalIgnoreCase))
+                {
+                    fiveHour = TryParseLimitWindow(limit, 300);
+                    continue;
+                }
+
+                if (sevenDay is null && string.Equals(kind, "weekly_all", StringComparison.OrdinalIgnoreCase))
+                {
+                    sevenDay = TryParseLimitWindow(limit, 10_080);
+                    continue;
+                }
+
+                if (!string.Equals(group, "weekly", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(kind, "weekly_all", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var model = GetString(limit, "scope");
+                if (string.IsNullOrWhiteSpace(model) &&
+                    !string.IsNullOrWhiteSpace(kind) &&
+                    kind.StartsWith("weekly_", StringComparison.OrdinalIgnoreCase))
+                {
+                    model = kind["weekly_".Length..];
+                }
+
+                var window = string.IsNullOrWhiteSpace(model)
+                    ? null
+                    : TryParseLimitWindow(limit, 10_080, ModelLabel(model));
+                if (string.IsNullOrWhiteSpace(model) ||
+                    model.Equals("model", StringComparison.OrdinalIgnoreCase) ||
+                    IsTechnicalModelBucket(model) ||
+                    window is null ||
+                    !seenModels.Add(model))
+                {
+                    continue;
+                }
+
+                modelSpecific.Add(window);
+            }
         }
 
         var error = fiveHour is null && sevenDay is null && modelSpecific.Count == 0
@@ -166,6 +360,39 @@ internal sealed class ClaudeOAuthUsageClient
         var percent = (int)Math.Round(Math.Clamp(utilization, 0, 100));
         return new UsageWindow(percent, durationMinutes, resetsAt, label, percent >= 100);
     }
+
+    private static UsageWindow? TryParseLimitWindow(
+        JsonElement limit,
+        long durationMinutes,
+        string? label = null)
+    {
+        if (!limit.TryGetProperty("percent", out var percentElement) ||
+            percentElement.ValueKind != JsonValueKind.Number ||
+            !percentElement.TryGetDouble(out var rawPercent))
+        {
+            return null;
+        }
+
+        DateTimeOffset? resetsAt = limit.TryGetProperty("resets_at", out var resetElement) &&
+                                  resetElement.ValueKind == JsonValueKind.String &&
+                                  resetElement.TryGetDateTimeOffset(out var parsedReset)
+            ? parsedReset
+            : null;
+        var percent = (int)Math.Round(Math.Clamp(rawPercent, 0, 100));
+        var severity = GetString(limit, "severity");
+        var isLimitReached = percent >= 100 ||
+                             severity is not null &&
+                             (severity.Equals("blocked", StringComparison.OrdinalIgnoreCase) ||
+                              severity.Equals("exhausted", StringComparison.OrdinalIgnoreCase));
+        return new UsageWindow(percent, durationMinutes, resetsAt, label, isLimitReached);
+    }
+
+    private static string? GetString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString()
+            : null;
+
+    private static bool IsTechnicalModelBucket(string model) => TechnicalModelBuckets.Contains(model);
 
     private static ClaudeCredentials? ReadCredentials()
     {
@@ -312,8 +539,13 @@ internal sealed class ClaudeOAuthUsageClient
     }
 
     private static UsageSnapshot Unavailable(string error) =>
-        new("Claude Code", null, null, null, DateTimeOffset.Now, error);
+        new("Claude Code", null, null, null, DateTimeOffset.Now, error) { IsStale = true };
 
     private sealed record ClaudeCredentials(string AccessToken, DateTimeOffset? ExpiresAt);
     private sealed record FetchResult(UsageSnapshot Snapshot, bool AuthRequired);
+    private sealed record DirectUsageCache(
+        DateTimeOffset UpdatedAt,
+        UsageWindow? Primary,
+        UsageWindow? Secondary,
+        UsageWindow[]? ModelSpecific);
 }

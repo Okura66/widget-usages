@@ -30,7 +30,9 @@
                                   Color="{DynamicResource WindowShadowColor}" />
             </Border.Effect>
 
-            <Grid ClipToBounds="True">
+            <Grid x:Name="WindowSurface"
+                  ClipToBounds="True"
+                  SizeChanged="WindowSurface_SizeChanged">
                 <Ellipse Width="210" Height="210" HorizontalAlignment="Right" VerticalAlignment="Top"
                          Margin="0,-120,-100,0" Fill="{DynamicResource AmbientTopBrush}" IsHitTestVisible="False" />
                 <Ellipse Width="190" Height="190" HorizontalAlignment="Left" VerticalAlignment="Bottom"
@@ -257,24 +259,29 @@
                                                Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
                                 </StackPanel>
 
-                                <ItemsControl ItemsSource="{Binding ClaudeModelLimits}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,9,0,0">
-                                                <Grid>
-                                                    <TextBlock Text="{Binding Label}" FontSize="11"
-                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                    <TextBlock Text="{Binding PercentText}" FontSize="11" FontWeight="SemiBold"
-                                                               HorizontalAlignment="Right" />
-                                                </Grid>
-                                                <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding Percent, Mode=OneWay}"
-                                                             Foreground="#FFF0A98C" Margin="0,6,0,0" />
-                                                <TextBlock Text="{Binding ResetText}" FontSize="10"
-                                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <ScrollViewer x:Name="ClaudeModelLimitsScroll"
+                                              MaxHeight="168"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding ClaudeModelLimits}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,9,4,0">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding Label}" FontSize="11"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        <TextBlock Text="{Binding PercentText}" FontSize="11" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <ProgressBar Style="{StaticResource QuotaProgressStyle}" Value="{Binding Percent, Mode=OneWay}"
+                                                                 Foreground="#FFF0A98C" Margin="0,6,0,0" />
+                                                    <TextBlock Text="{Binding ResetText}" FontSize="10"
+                                                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -353,13 +360,10 @@
                               Style="{StaticResource SettingsCheckBoxStyle}"
                               Content="{DynamicResource showClaudeLabel}"
                               Click="SettingsCheckBox_Click" />
-
-                    <Button Content="{DynamicResource configureClaude}"
-                            Style="{StaticResource CompactButtonStyle}"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Margin="0,10,0,0"
-                            Click="ConfigureClaudeButton_Click" />
+                    <CheckBox x:Name="ShowClaudeModelsCheckBox"
+                              Style="{StaticResource SettingsCheckBoxStyle}"
+                              Content="{DynamicResource showClaudeModelsLabel}"
+                              Click="SettingsCheckBox_Click" />
 
                     <TextBlock Text="{DynamicResource settingsPrivacy}"
                                FontSize="10" TextWrapping="Wrap"

@@ -82,7 +82,9 @@ public sealed class QuotaRowViewModel : BindableBase
 
         if (_resetsAt is null)
         {
-            ResetText = TranslationService.Get("resetUnknown");
+            ResetText = Percent <= 0
+                ? TranslationService.Get("windowAvailable")
+                : TranslationService.Get("resetUnknown");
             return;
         }
 

@@ -11,10 +11,11 @@ A small, always-on-top Windows 11 widget for monitoring Codex and Claude Code us
 - Codex rolling and weekly usage limits
 - Claude Code five-hour and weekly usage limits
 - Model-scoped Claude limits such as Fable, Opus, or Sonnet when Claude Code exposes them
+- Optional display of Claude model-specific quota rows
 - Five built-in themes with live switching from Settings
 - Local reset countdowns and automatic refresh every five minutes
 - Draggable from any non-interactive area
-- Settings panel for provider visibility, language, Windows startup, Claude setup, and always-on-top mode
+- Settings panel for provider visibility, model quotas, language, themes, Windows startup, and always-on-top mode
 - Saved window position and preferences
 - No telemetry; Claude credentials are read only in memory and never copied or logged
 
@@ -39,7 +40,7 @@ Choose a theme from **Settings → Theme**. The selection is applied immediately
 Download the latest Windows build from [GitHub Releases](https://github.com/Okura66/widget-usages/releases/latest).
 
 - `UsageWidget.exe` is the standalone application.
-- `UsageWidget-win-x64.zip` also includes the Claude Code setup scripts and is the recommended download.
+- `UsageWidget-win-x64.zip` contains the complete ready-to-run build and is the recommended download.
 
 Extract the ZIP and run `UsageWidget.exe`. Windows SmartScreen may warn about the unsigned executable; review the source or build it locally if you prefer.
 
@@ -55,29 +56,13 @@ Changing the active account with `codex logout` and `codex login` also changes t
 
 The widget reads the OAuth access token managed by Claude Code in `~/.claude/.credentials.json` and polls Anthropic's usage endpoint every five minutes. The response provides the current five-hour and seven-day utilization and their reset timestamps, so the widget stays accurate after a reset and does not depend on an active terminal session.
 
-The token is kept in memory only for the request. It is never copied to the widget settings, cache, logs, or any third-party service. If Claude Code's token has expired, the widget can invoke the local Claude CLI once to let it refresh its own credentials before retrying. The direct endpoint is not part of Anthropic's documented public API and may change; the implementation follows the approach used by [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor/tree/main/src/poller).
+The token is kept in memory only for the request. It is never copied to the widget settings, quota cache, logs, or any third-party service. If Claude Code's token has expired, the widget can invoke the local Claude CLI once to let it refresh its own credentials before retrying. The direct endpoint is not part of Anthropic's documented public API and may change; the implementation follows the approach used by [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor/tree/main/src/poller).
 
-### Claude status-line fallback
+The last successful Codex and Claude quota snapshots are cached locally. If either provider cannot be refreshed, its existing bars remain visible and the footer identifies it as unsynchronized. Expired quota windows are removed rather than presented as current data.
 
-The optional `statusLine` bridge remains available as a fallback when direct polling is temporarily unavailable. It can also preserve rejection states and model-specific fields exposed by some Claude Code versions.
+Anthropic consistently exposes the five-hour and seven-day totals. Model-scoped limits, including Fable, are displayed automatically when the direct endpoint provides them, but some accounts omit these fields even when another Claude interface shows them.
 
-The included bridge stores only quota percentages, reset timestamps, active rejection states, and an update timestamp in:
-
-```text
-%LOCALAPPDATA%\UsageWidget\claude-usage.json
-```
-
-Open **Settings → Install Claude fallback** in the widget, or run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Install-ClaudeBridge.ps1
-```
-
-The installer backs up `~/.claude/settings.json` before changing the `statusLine` command. Installing the fallback is optional; send at least one message in Claude Code afterward so fallback data reaches the local cache.
-
-When Claude rejects a request because a limit was reached, the bridge marks the matching window as blocked and keeps the last percentage Claude reported. It also merges concurrent session snapshots so an older agent cannot overwrite newer usage for the same reset window.
-
-Claude Code currently guarantees the five-hour and seven-day fields only. Model-scoped limits, including Fable, are displayed automatically when they are present in `rate_limits`, but some Claude Code versions and plans may omit them even when the Claude desktop UI shows them.
+Model-specific rows can be enabled or disabled in Settings. They appear only when Anthropic returns a dedicated model bucket or scope; the widget does not invent a per-model split from the aggregate weekly percentage.
 
 ## Requirements
 
@@ -92,9 +77,9 @@ Open the gear menu to:
 - switch between English, French, and Spanish;
 - switch between Graphite Aurora, Midnight Blue, Warm Ember, Frost Light, and Violet Noir;
 - show or hide the Codex and Claude Code cards;
+- show or hide Claude's model-specific quota rows;
 - toggle always-on-top mode;
-- start the widget automatically when the current user signs in to Windows;
-- install the optional Claude Code status-line fallback.
+- start the widget automatically when the current user signs in to Windows.
 
 The startup option writes a single `UsageWidget` value to `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It requires no administrator privileges and is removed when the option is disabled.
 
@@ -124,11 +109,11 @@ The output is written to `publish\`.
 - Codex authentication remains inside the local Codex app server.
 - Claude's OAuth token is read from the credential file managed by Claude Code, used only in memory, and never copied, cached, or logged.
 - Claude usage polling connects directly to `api.anthropic.com`; no token or usage data is sent to a project-owned backend or third party.
-- The optional status-line fallback caches only quota percentages, reset timestamps, active rejection states, and an update timestamp.
+- Only the last successful quota percentages, reset timestamps, plan label, and update time are cached locally for offline display.
 
 ## Limitations
 
-- Claude's direct usage endpoint is undocumented and may change without notice; the status-line bridge is retained as a fallback.
+- Claude's direct usage endpoint is undocumented and may change without notice; the widget marks Claude as unsynchronized while retaining its last valid snapshot.
 - Claude model-specific limits depend on fields supplied by the installed Claude Code version.
 - The binaries in GitHub Releases are unsigned.
 

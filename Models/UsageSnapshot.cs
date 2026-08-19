@@ -16,6 +16,7 @@ public sealed record UsageSnapshot(
     string? Error = null)
 {
     public IReadOnlyList<UsageWindow> ModelSpecific { get; init; } = Array.Empty<UsageWindow>();
+    public bool IsStale { get; init; }
 
     public bool IsAvailable => Primary is not null || Secondary is not null || ModelSpecific.Count > 0;
 }

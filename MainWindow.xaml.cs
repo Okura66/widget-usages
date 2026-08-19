@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -28,6 +27,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _viewModel = new MainViewModel();
+        _viewModel.ClaudeModelLimits.CollectionChanged += (_, _) => ApplyProviderVisibility();
         DataContext = _viewModel;
         ApplySettingsToControls();
 
@@ -69,6 +69,11 @@ public partial class MainWindow : Window
         _positionSaveTimer.Start();
     }
 
+    private void WindowSurface_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        WindowSurface.Clip = new RectangleGeometry(new Rect(e.NewSize), 27, 27);
+    }
+
     private async void ClockTimer_Tick(object? sender, EventArgs e)
     {
         _viewModel.RefreshCountdowns();
@@ -99,47 +104,6 @@ public partial class MainWindow : Window
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
-
-    private void ConfigureClaudeButton_Click(object sender, RoutedEventArgs e)
-    {
-        SettingsPopup.IsOpen = false;
-        var scriptPath = Path.Combine(AppContext.BaseDirectory, "scripts", "Install-ClaudeBridge.ps1");
-        if (!File.Exists(scriptPath))
-        {
-            MessageBox.Show(
-                TranslationService.Get("claudeScriptMissing"),
-                TranslationService.Get("claudeDialogTitle"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            return;
-        }
-
-        try
-        {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(scriptPath)!
-            };
-            startInfo.ArgumentList.Add("-NoProfile");
-            startInfo.ArgumentList.Add("-ExecutionPolicy");
-            startInfo.ArgumentList.Add("Bypass");
-            startInfo.ArgumentList.Add("-File");
-            startInfo.ArgumentList.Add(scriptPath);
-            startInfo.ArgumentList.Add("-Language");
-            startInfo.ArgumentList.Add(TranslationService.CurrentLanguage);
-            Process.Start(startInfo);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(
-                $"{TranslationService.Get("claudeSetupFailed")}\n\n{ex.Message}",
-                TranslationService.Get("claudeDialogTitle"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-        }
-    }
 
     private async void LanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -197,7 +161,8 @@ public partial class MainWindow : Window
         {
             Topmost = Topmost,
             ShowCodex = ShowCodexCheckBox.IsChecked == true,
-            ShowClaude = ShowClaudeCheckBox.IsChecked == true
+            ShowClaude = ShowClaudeCheckBox.IsChecked == true,
+            ShowClaudeModels = ShowClaudeModelsCheckBox.IsChecked == true
         };
         ApplyProviderVisibility();
         SaveSettings();
@@ -234,6 +199,7 @@ public partial class MainWindow : Window
             StartWithWindowsCheckBox.IsChecked = AutoStartService.IsEnabled();
             ShowCodexCheckBox.IsChecked = _settings.ShowCodex;
             ShowClaudeCheckBox.IsChecked = _settings.ShowClaude;
+            ShowClaudeModelsCheckBox.IsChecked = _settings.ShowClaudeModels;
 
             LanguageComboBox.SelectedItem = LanguageComboBox.Items
                 .OfType<ComboBoxItem>()
@@ -259,34 +225,61 @@ public partial class MainWindow : Window
     {
         var showCodex = ShowCodexCheckBox.IsChecked == true;
         var showClaude = ShowClaudeCheckBox.IsChecked == true;
+        var showClaudeModels = showClaude && ShowClaudeModelsCheckBox.IsChecked == true;
+        var modelRows = showClaudeModels
+            ? Math.Min(_viewModel.ClaudeModelLimits.Count, 3)
+            : 0;
+        var modelHeight = modelRows * 56;
 
         CodexCard.Visibility = showCodex ? Visibility.Visible : Visibility.Collapsed;
         ClaudeCard.Visibility = showClaude ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeModelLimitsScroll.Visibility = showClaudeModels ? Visibility.Visible : Visibility.Collapsed;
 
         if (showCodex && showClaude)
         {
-            Height = 492;
+            SetWidgetHeight(492 + modelHeight);
             CodexRow.Height = GridLength.Auto;
             ClaudeRow.Height = new GridLength(1, GridUnitType.Star);
         }
         else if (showCodex)
         {
-            Height = 310;
+            SetWidgetHeight(310);
             CodexRow.Height = new GridLength(1, GridUnitType.Star);
             ClaudeRow.Height = new GridLength(0);
         }
         else if (showClaude)
         {
-            Height = 390;
+            SetWidgetHeight(390 + modelHeight);
             CodexRow.Height = new GridLength(0);
             ClaudeRow.Height = new GridLength(1, GridUnitType.Star);
         }
         else
         {
-            Height = 132;
+            SetWidgetHeight(132);
             CodexRow.Height = new GridLength(0);
             ClaudeRow.Height = new GridLength(0);
         }
+    }
+
+    private void SetWidgetHeight(double height)
+    {
+        if (Math.Abs(Height - height) < 0.5)
+        {
+            return;
+        }
+
+        var previousBottom = Top + Height;
+        Height = height;
+        if (!_windowReady)
+        {
+            return;
+        }
+
+        var workArea = SystemParameters.WorkArea;
+        Top = Math.Clamp(
+            previousBottom - height,
+            workArea.Top,
+            Math.Max(workArea.Top, workArea.Bottom - height));
     }
 
     private void SaveSettings()
@@ -301,7 +294,8 @@ public partial class MainWindow : Window
                 ? ThemeService.Normalize(theme)
                 : ThemeService.DefaultTheme,
             ShowCodex = ShowCodexCheckBox.IsChecked == true,
-            ShowClaude = ShowClaudeCheckBox.IsChecked == true
+            ShowClaude = ShowClaudeCheckBox.IsChecked == true,
+            ShowClaudeModels = ShowClaudeModelsCheckBox.IsChecked == true
         };
         WidgetSettingsService.Save(_settings);
     }

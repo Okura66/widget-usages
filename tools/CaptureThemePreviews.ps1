@@ -65,6 +65,7 @@ foreach ($widget in $runningWidgets) {
 try {
     foreach ($theme in $themes) {
         $env:USAGE_WIDGET_THEME_PREVIEW = $theme
+        $env:USAGE_WIDGET_CLAUDE_CACHE_ONLY = '1'
         $process = Start-Process -FilePath $previewExe -WorkingDirectory (Split-Path -Parent $previewExe) -PassThru
         Start-Sleep -Seconds 4
 
@@ -76,6 +77,7 @@ try {
 }
 finally {
     Remove-Item Env:\USAGE_WIDGET_THEME_PREVIEW -ErrorAction SilentlyContinue
+    Remove-Item Env:\USAGE_WIDGET_CLAUDE_CACHE_ONLY -ErrorAction SilentlyContinue
     Start-Process -FilePath $publishedExe -WorkingDirectory (Split-Path -Parent $publishedExe) | Out-Null
 }
 

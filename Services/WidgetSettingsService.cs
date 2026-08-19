@@ -11,6 +11,7 @@ public sealed record WidgetSettings
     public string Theme { get; init; } = ThemeService.DefaultTheme;
     public bool ShowCodex { get; init; } = true;
     public bool ShowClaude { get; init; } = true;
+    public bool ShowClaudeModels { get; init; } = true;
 }
 
 public static class WidgetSettingsService

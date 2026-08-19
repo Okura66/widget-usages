@@ -44,10 +44,6 @@ jobs:
 
           if ($failed) { exit 1 }
 
-      - name: Test Claude status-line bridge
-        shell: powershell
-        run: .\tests\ClaudeStatuslineBridge.Tests.ps1
-
       - name: Validate translations
         shell: pwsh
         run: |
@@ -86,9 +82,7 @@ jobs:
         shell: pwsh
         run: |
           $required = @(
-            'publish/UsageWidget.exe',
-            'publish/scripts/ClaudeStatuslineBridge.ps1',
-            'publish/scripts/Install-ClaudeBridge.ps1'
+            'publish/UsageWidget.exe'
           )
 
           foreach ($path in $required) {

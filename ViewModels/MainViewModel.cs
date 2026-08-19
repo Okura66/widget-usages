@@ -18,6 +18,8 @@ public sealed class MainViewModel : BindableBase
     private Brush _healthBrush = new SolidColorBrush(Color.FromRgb(116, 118, 114));
     private bool _codexIsLimitReached;
     private bool _claudeIsLimitReached;
+    private bool _hasCodexData;
+    private bool _hasClaudeData;
 
     public QuotaRowViewModel CodexPrimary { get; } = new();
     public QuotaRowViewModel CodexSecondary { get; } = new();
@@ -85,23 +87,50 @@ public sealed class MainViewModel : BindableBase
 
             var codex = await codexTask;
             var claude = await claudeTask;
-            ApplyCodex(codex);
-            ApplyClaude(claude);
+            if (codex.IsAvailable || !_hasCodexData)
+            {
+                ApplyCodex(codex);
+            }
 
-            var availableCount = (codex.IsAvailable ? 1 : 0) + (claude.IsAvailable ? 1 : 0);
-            HealthBrush = availableCount switch
+            if (claude.IsAvailable || !_hasClaudeData)
+            {
+                ApplyClaude(claude);
+            }
+
+            _hasCodexData |= codex.IsAvailable;
+            _hasClaudeData |= claude.IsAvailable;
+
+            var codexSynced = codex.IsAvailable && !codex.IsStale;
+            var claudeSynced = claude.IsAvailable && !claude.IsStale;
+            var syncedCount = (codexSynced ? 1 : 0) + (claudeSynced ? 1 : 0);
+            HealthBrush = syncedCount switch
             {
                 2 => BrushFrom("#FF8BE5C0"),
                 1 => BrushFrom("#FFE8B86D"),
                 _ => BrushFrom("#FFE47768")
             };
 
-            FooterText = availableCount switch
+            if (syncedCount == 2)
             {
-                2 => TranslationService.Format("upToDate", DateTime.Now.ToString("HH:mm")),
-                1 => TranslationService.Format("oneService", DateTime.Now.ToString("HH:mm")),
-                _ => TranslationService.Get("servicesUnavailable")
-            };
+                FooterText = TranslationService.Format("upToDate", DateTime.Now.ToString("HH:mm"));
+            }
+            else
+            {
+                var unsyncedProviders = new List<string>();
+                if (!codexSynced)
+                {
+                    unsyncedProviders.Add(TranslationService.Get("codexTitle"));
+                }
+
+                if (!claudeSynced)
+                {
+                    unsyncedProviders.Add(TranslationService.Get("claudeTitle"));
+                }
+
+                FooterText = TranslationService.Format(
+                    "unsyncedProviders",
+                    string.Join(" + ", unsyncedProviders));
+            }
         }
         catch (OperationCanceledException)
         {
@@ -144,7 +173,7 @@ public sealed class MainViewModel : BindableBase
     {
         var unavailable = snapshot.IsAvailable
             ? TranslationService.Get("notProvided")
-            : FriendlyError(snapshot.Error, TranslationService.Get("configureClaudeHint"));
+            : FriendlyError(snapshot.Error, TranslationService.Get("claudeDirectUnavailable"));
         ClaudePrimary.Apply(snapshot.Primary, unavailable, showWhenUnavailable: !snapshot.IsAvailable);
         ClaudeSecondary.Apply(snapshot.Secondary, unavailable, showWhenUnavailable: false);
 
