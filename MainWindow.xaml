@@ -271,6 +271,10 @@
                               Style="{StaticResource SettingsCheckBoxStyle}"
                               Content="{DynamicResource alwaysOnTopLabel}"
                               Click="SettingsCheckBox_Click" />
+                    <CheckBox x:Name="StartWithWindowsCheckBox"
+                              Style="{StaticResource SettingsCheckBoxStyle}"
+                              Content="{DynamicResource startWithWindowsLabel}"
+                              Click="SettingsCheckBox_Click" />
                     <CheckBox x:Name="ShowCodexCheckBox"
                               Style="{StaticResource SettingsCheckBoxStyle}"
                               Content="{DynamicResource showCodexLabel}"

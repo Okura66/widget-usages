@@ -11,6 +11,7 @@
   "settingsTitle": "Settings",
   "languageLabel": "Language",
   "alwaysOnTopLabel": "Always on top",
+  "startWithWindowsLabel": "Start with Windows",
   "showCodexLabel": "Show Codex",
   "showClaudeLabel": "Show Claude Code",
   "configureClaude": "Configure Claude Code",
@@ -54,5 +55,7 @@
   "claudeCacheDenied": "Access to the Claude cache was denied",
   "claudeScriptMissing": "Install-ClaudeBridge.ps1 was not found in the scripts folder.",
   "claudeDialogTitle": "Claude Code setup",
-  "claudeSetupFailed": "Unable to open Claude Code setup."
+  "claudeSetupFailed": "Unable to open Claude Code setup.",
+  "autostartErrorTitle": "Windows startup",
+  "autostartError": "Unable to update the Windows startup setting."
 }

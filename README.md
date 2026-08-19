@@ -13,7 +13,7 @@ A small, always-on-top Windows 11 widget for monitoring Codex and Claude Code us
 - Model-scoped Claude limits such as Fable, Opus, or Sonnet when Claude Code exposes them
 - Local reset countdowns and automatic refresh every five minutes
 - Draggable from any non-interactive area
-- Settings panel for provider visibility, language, Claude setup, and always-on-top mode
+- Settings panel for provider visibility, language, Windows startup, Claude setup, and always-on-top mode
 - Saved window position and preferences
 - No telemetry and no direct access to OAuth token files
 
@@ -67,7 +67,10 @@ Open the gear menu to:
 - switch between English, French, and Spanish;
 - show or hide the Codex and Claude Code cards;
 - toggle always-on-top mode;
+- start the widget automatically when the current user signs in to Windows;
 - install the Claude Code status-line bridge.
+
+The startup option writes a single `UsageWidget` value to `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It requires no administrator privileges and is removed when the option is disabled.
 
 English is the default. Preferences are stored locally in `%LOCALAPPDATA%\UsageWidget\settings.json`. Translation files live in [`Locales/`](Locales/) and share the same keys across all supported languages.
 

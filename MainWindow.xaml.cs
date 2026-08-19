@@ -161,6 +161,24 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ReferenceEquals(sender, StartWithWindowsCheckBox))
+        {
+            try
+            {
+                AutoStartService.SetEnabled(StartWithWindowsCheckBox.IsChecked == true);
+            }
+            catch (Exception ex)
+            {
+                StartWithWindowsCheckBox.IsChecked = AutoStartService.IsEnabled();
+                MessageBox.Show(
+                    $"{TranslationService.Get("autostartError")}\n\n{ex.Message}",
+                    TranslationService.Get("autostartErrorTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+        }
+
         Topmost = AlwaysOnTopCheckBox.IsChecked == true;
         _settings = _settings with
         {
@@ -200,6 +218,7 @@ public partial class MainWindow : Window
         {
             Topmost = _settings.Topmost;
             AlwaysOnTopCheckBox.IsChecked = _settings.Topmost;
+            StartWithWindowsCheckBox.IsChecked = AutoStartService.IsEnabled();
             ShowCodexCheckBox.IsChecked = _settings.ShowCodex;
             ShowClaudeCheckBox.IsChecked = _settings.ShowClaude;
 

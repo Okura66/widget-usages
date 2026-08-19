@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>UsageWidget</AssemblyName>
     <RootNamespace>UsageWidget</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Axel MONTZAMIR</Authors>
     <Description>A compact Windows 11 widget for Codex and Claude Code usage limits.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

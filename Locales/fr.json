@@ -11,6 +11,7 @@
   "settingsTitle": "Paramètres",
   "languageLabel": "Langue",
   "alwaysOnTopLabel": "Toujours visible",
+  "startWithWindowsLabel": "Démarrer avec Windows",
   "showCodexLabel": "Afficher Codex",
   "showClaudeLabel": "Afficher Claude Code",
   "configureClaude": "Configurer Claude Code",
@@ -54,5 +55,7 @@
   "claudeCacheDenied": "Accès au cache Claude refusé",
   "claudeScriptMissing": "Install-ClaudeBridge.ps1 est introuvable dans le dossier scripts.",
   "claudeDialogTitle": "Configuration de Claude Code",
-  "claudeSetupFailed": "Impossible d’ouvrir la configuration de Claude Code."
+  "claudeSetupFailed": "Impossible d’ouvrir la configuration de Claude Code.",
+  "autostartErrorTitle": "Démarrage de Windows",
+  "autostartError": "Impossible de modifier le démarrage automatique de Windows."
 }
