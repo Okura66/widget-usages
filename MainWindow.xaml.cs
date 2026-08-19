@@ -1,0 +1,283 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using UsageWidget.Services;
+using UsageWidget.ViewModels;
+
+namespace UsageWidget;
+
+public partial class MainWindow : Window
+{
+    private readonly MainViewModel _viewModel;
+    private readonly DispatcherTimer _clockTimer;
+    private readonly DispatcherTimer _positionSaveTimer;
+    private readonly CancellationTokenSource _lifetime = new();
+    private WidgetSettings _settings;
+    private bool _applyingSettings;
+    private bool _windowReady;
+    private DateTime _nextAutomaticRefresh = DateTime.MinValue;
+
+    public MainWindow()
+    {
+        _settings = WidgetSettingsService.Load();
+        TranslationService.SetLanguage(_settings.Language);
+        InitializeComponent();
+
+        _viewModel = new MainViewModel();
+        DataContext = _viewModel;
+        ApplySettingsToControls();
+
+        _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _clockTimer.Tick += ClockTimer_Tick;
+
+        _positionSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _positionSaveTimer.Tick += (_, _) =>
+        {
+            _positionSaveTimer.Stop();
+            SaveSettings();
+        };
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        RestoreWindowSettings();
+        _windowReady = true;
+        _clockTimer.Start();
+        await RefreshAsync();
+    }
+
+    private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        _clockTimer.Stop();
+        _positionSaveTimer.Stop();
+        _lifetime.Cancel();
+        SaveSettings();
+    }
+
+    private void Window_LocationChanged(object? sender, EventArgs e)
+    {
+        if (!_windowReady || WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        _positionSaveTimer.Stop();
+        _positionSaveTimer.Start();
+    }
+
+    private async void ClockTimer_Tick(object? sender, EventArgs e)
+    {
+        _viewModel.RefreshCountdowns();
+        if (DateTime.Now >= _nextAutomaticRefresh)
+        {
+            await RefreshAsync();
+        }
+    }
+
+    private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed ||
+            e.OriginalSource is DependencyObject source && FindParent<Button>(source) is not null)
+        {
+            return;
+        }
+
+        DragMove();
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsPopup.IsOpen = !SettingsPopup.IsOpen;
+    }
+
+    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void ConfigureClaudeButton_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsPopup.IsOpen = false;
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "scripts", "Install-ClaudeBridge.ps1");
+        if (!File.Exists(scriptPath))
+        {
+            MessageBox.Show(
+                TranslationService.Get("claudeScriptMissing"),
+                TranslationService.Get("claudeDialogTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(scriptPath)!
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(scriptPath);
+            startInfo.ArgumentList.Add("-Language");
+            startInfo.ArgumentList.Add(TranslationService.CurrentLanguage);
+            Process.Start(startInfo);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"{TranslationService.Get("claudeSetupFailed")}\n\n{ex.Message}",
+                TranslationService.Get("claudeDialogTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private async void LanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_applyingSettings || LanguageComboBox.SelectedItem is not ComboBoxItem item || item.Tag is not string language)
+        {
+            return;
+        }
+
+        TranslationService.SetLanguage(language);
+        _settings = _settings with { Language = language };
+        SaveSettings();
+        await RefreshAsync();
+    }
+
+    private void SettingsCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_applyingSettings)
+        {
+            return;
+        }
+
+        Topmost = AlwaysOnTopCheckBox.IsChecked == true;
+        _settings = _settings with
+        {
+            Topmost = Topmost,
+            ShowCodex = ShowCodexCheckBox.IsChecked == true,
+            ShowClaude = ShowClaudeCheckBox.IsChecked == true
+        };
+        ApplyProviderVisibility();
+        SaveSettings();
+    }
+
+    private async Task RefreshAsync()
+    {
+        await _viewModel.RefreshAsync(_lifetime.Token);
+        _nextAutomaticRefresh = DateTime.Now.AddMinutes(5);
+    }
+
+    private void RestoreWindowSettings()
+    {
+        var workArea = SystemParameters.WorkArea;
+        var left = _settings.Left ?? workArea.Right - Width - 24;
+        var top = _settings.Top ?? workArea.Bottom - Height - 24;
+
+        var virtualLeft = SystemParameters.VirtualScreenLeft;
+        var virtualTop = SystemParameters.VirtualScreenTop;
+        var virtualRight = virtualLeft + SystemParameters.VirtualScreenWidth;
+        var virtualBottom = virtualTop + SystemParameters.VirtualScreenHeight;
+
+        Left = Math.Clamp(left, virtualLeft, Math.Max(virtualLeft, virtualRight - Width));
+        Top = Math.Clamp(top, virtualTop, Math.Max(virtualTop, virtualBottom - Height));
+    }
+
+    private void ApplySettingsToControls()
+    {
+        _applyingSettings = true;
+        try
+        {
+            Topmost = _settings.Topmost;
+            AlwaysOnTopCheckBox.IsChecked = _settings.Topmost;
+            ShowCodexCheckBox.IsChecked = _settings.ShowCodex;
+            ShowClaudeCheckBox.IsChecked = _settings.ShowClaude;
+
+            LanguageComboBox.SelectedItem = LanguageComboBox.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(
+                    item.Tag as string,
+                    TranslationService.CurrentLanguage,
+                    StringComparison.OrdinalIgnoreCase));
+            ApplyProviderVisibility();
+        }
+        finally
+        {
+            _applyingSettings = false;
+        }
+    }
+
+    private void ApplyProviderVisibility()
+    {
+        var showCodex = ShowCodexCheckBox.IsChecked == true;
+        var showClaude = ShowClaudeCheckBox.IsChecked == true;
+
+        CodexCard.Visibility = showCodex ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeCard.Visibility = showClaude ? Visibility.Visible : Visibility.Collapsed;
+
+        if (showCodex && showClaude)
+        {
+            Height = 492;
+            CodexRow.Height = GridLength.Auto;
+            ClaudeRow.Height = new GridLength(1, GridUnitType.Star);
+        }
+        else if (showCodex)
+        {
+            Height = 310;
+            CodexRow.Height = new GridLength(1, GridUnitType.Star);
+            ClaudeRow.Height = new GridLength(0);
+        }
+        else if (showClaude)
+        {
+            Height = 390;
+            CodexRow.Height = new GridLength(0);
+            ClaudeRow.Height = new GridLength(1, GridUnitType.Star);
+        }
+        else
+        {
+            Height = 132;
+            CodexRow.Height = new GridLength(0);
+            ClaudeRow.Height = new GridLength(0);
+        }
+    }
+
+    private void SaveSettings()
+    {
+        _settings = _settings with
+        {
+            Left = Left,
+            Top = Top,
+            Topmost = Topmost,
+            Language = TranslationService.CurrentLanguage,
+            ShowCodex = ShowCodexCheckBox.IsChecked == true,
+            ShowClaude = ShowClaudeCheckBox.IsChecked == true
+        };
+        WidgetSettingsService.Save(_settings);
+    }
+
+    private static T? FindParent<T>(DependencyObject child) where T : DependencyObject
+    {
+        var current = child;
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return null;
+    }
+}

@@ -1,0 +1,31 @@
+# Build output
+bin/
+obj/
+publish/
+dist/
+
+# IDE and user settings
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# Test and diagnostic output
+TestResults/
+*.log
+*.dmp
+*.pdb
+
+# Local secrets and caches
+.env
+.env.*
+*.local.json
+claude-usage.json
+settings.json
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store

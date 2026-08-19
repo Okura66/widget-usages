@@ -1,0 +1,109 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Validate and package Windows app
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate PowerShell scripts
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem scripts -Filter *.ps1 | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $_.FullName,
+              [ref] $tokens,
+              [ref] $errors
+            ) | Out-Null
+
+            if ($errors.Count -gt 0) {
+              $failed = $true
+              $errors | ForEach-Object { Write-Error "$($_.Extent.File): $($_.Message)" }
+            }
+          }
+
+          if ($failed) { exit 1 }
+
+      - name: Validate translations
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem Locales -Filter *.json
+          $translations = @{}
+          foreach ($file in $files) {
+            $translations[$file.BaseName] = Get-Content -Raw $file.FullName | ConvertFrom-Json
+          }
+
+          foreach ($language in @('en', 'fr', 'es')) {
+            if (-not $translations.ContainsKey($language)) {
+              throw "Missing translation: $language"
+            }
+          }
+
+          $englishKeys = @($translations.en.PSObject.Properties.Name | Sort-Object)
+          foreach ($language in @('fr', 'es')) {
+            $languageKeys = @($translations[$language].PSObject.Properties.Name | Sort-Object)
+            $difference = Compare-Object $englishKeys $languageKeys
+            if ($difference) {
+              $difference | Format-Table | Out-String | Write-Error
+              throw "Translation keys do not match for $language"
+            }
+          }
+
+      - name: Restore
+        run: dotnet restore UsageWidget.csproj
+
+      - name: Build
+        run: dotnet build UsageWidget.csproj -c Release --no-restore -warnaserror
+
+      - name: Publish self-contained app
+        run: dotnet publish UsageWidget.csproj -c Release --no-restore -o publish
+
+      - name: Verify release contents
+        shell: pwsh
+        run: |
+          $required = @(
+            'publish/UsageWidget.exe',
+            'publish/scripts/ClaudeStatuslineBridge.ps1',
+            'publish/scripts/Install-ClaudeBridge.ps1'
+          )
+
+          foreach ($path in $required) {
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Missing release file: $path"
+            }
+          }
+
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon(
+            (Resolve-Path 'publish/UsageWidget.exe').Path
+          )
+          if ($null -eq $icon) { throw 'UsageWidget.exe has no embedded icon.' }
+          $icon.Dispose()
+
+      - name: Upload packaged app
+        uses: actions/upload-artifact@v4
+        with:
+          name: UsageWidget-win-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14
