@@ -12,6 +12,7 @@ namespace UsageWidget;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private readonly MistralWebSession _mistralSession = new();
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _positionSaveTimer;
     private readonly CancellationTokenSource _lifetime = new();
@@ -26,7 +27,7 @@ public partial class MainWindow : Window
         TranslationService.SetLanguage(_settings.Language);
         InitializeComponent();
 
-        _viewModel = new MainViewModel();
+        _viewModel = new MainViewModel(new MistralUsageService(_mistralSession));
         _viewModel.ClaudeModelLimits.CollectionChanged += (_, _) => ApplyProviderVisibility();
         DataContext = _viewModel;
         ApplySettingsToControls();
@@ -47,6 +48,15 @@ public partial class MainWindow : Window
         RestoreWindowSettings();
         _windowReady = true;
         _clockTimer.Start();
+        try
+        {
+            await _mistralSession.InitializeAsync(MistralSessionWebView);
+        }
+        catch
+        {
+            // The sign-in window will surface WebView2 initialization errors when requested.
+        }
+
         await RefreshAsync();
     }
 
@@ -55,6 +65,7 @@ public partial class MainWindow : Window
         _clockTimer.Stop();
         _positionSaveTimer.Stop();
         _lifetime.Cancel();
+        MistralSessionWebView.Dispose();
         SaveSettings();
     }
 
@@ -100,6 +111,40 @@ public partial class MainWindow : Window
     }
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    private async void MistralConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsPopup.IsOpen = false;
+        var loginWindow = new MistralLoginWindow(_mistralSession)
+        {
+            Owner = this
+        };
+
+        if (loginWindow.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await _mistralSession.InitializeAsync(MistralSessionWebView);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                TranslationService.Format("mistralWebViewError", ex.Message),
+                TranslationService.Get("mistralLoginTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        ShowMistralCheckBox.IsChecked = true;
+        _settings = _settings with { ShowMistral = true };
+        ApplyProviderVisibility();
+        SaveSettings();
+        await RefreshAsync();
+    }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
@@ -162,7 +207,8 @@ public partial class MainWindow : Window
             Topmost = Topmost,
             ShowCodex = ShowCodexCheckBox.IsChecked == true,
             ShowClaude = ShowClaudeCheckBox.IsChecked == true,
-            ShowClaudeModels = ShowClaudeModelsCheckBox.IsChecked == true
+            ShowClaudeModels = ShowClaudeModelsCheckBox.IsChecked == true,
+            ShowMistral = ShowMistralCheckBox.IsChecked == true
         };
         ApplyProviderVisibility();
         SaveSettings();
@@ -200,6 +246,7 @@ public partial class MainWindow : Window
             ShowCodexCheckBox.IsChecked = _settings.ShowCodex;
             ShowClaudeCheckBox.IsChecked = _settings.ShowClaude;
             ShowClaudeModelsCheckBox.IsChecked = _settings.ShowClaudeModels;
+            ShowMistralCheckBox.IsChecked = _settings.ShowMistral;
 
             LanguageComboBox.SelectedItem = LanguageComboBox.Items
                 .OfType<ComboBoxItem>()
@@ -225,6 +272,7 @@ public partial class MainWindow : Window
     {
         var showCodex = ShowCodexCheckBox.IsChecked == true;
         var showClaude = ShowClaudeCheckBox.IsChecked == true;
+        var showMistral = ShowMistralCheckBox.IsChecked == true;
         var showClaudeModels = showClaude && ShowClaudeModelsCheckBox.IsChecked == true;
         var modelRows = showClaudeModels
             ? Math.Min(_viewModel.ClaudeModelLimits.Count, 3)
@@ -233,31 +281,43 @@ public partial class MainWindow : Window
 
         CodexCard.Visibility = showCodex ? Visibility.Visible : Visibility.Collapsed;
         ClaudeCard.Visibility = showClaude ? Visibility.Visible : Visibility.Collapsed;
+        MistralCard.Visibility = showMistral ? Visibility.Visible : Visibility.Collapsed;
         ClaudeModelLimitsScroll.Visibility = showClaudeModels ? Visibility.Visible : Visibility.Collapsed;
 
         if (showCodex && showClaude)
         {
-            SetWidgetHeight(492 + modelHeight);
+            SetWidgetHeight(492 + modelHeight + (showMistral ? 165 : 0));
             CodexRow.Height = GridLength.Auto;
             ClaudeRow.Height = new GridLength(1, GridUnitType.Star);
+            MistralRow.Height = showMistral ? GridLength.Auto : new GridLength(0);
         }
         else if (showCodex)
         {
-            SetWidgetHeight(310);
+            SetWidgetHeight(310 + (showMistral ? 165 : 0));
             CodexRow.Height = new GridLength(1, GridUnitType.Star);
             ClaudeRow.Height = new GridLength(0);
+            MistralRow.Height = showMistral ? GridLength.Auto : new GridLength(0);
         }
         else if (showClaude)
         {
-            SetWidgetHeight(390 + modelHeight);
+            SetWidgetHeight(390 + modelHeight + (showMistral ? 165 : 0));
             CodexRow.Height = new GridLength(0);
             ClaudeRow.Height = new GridLength(1, GridUnitType.Star);
+            MistralRow.Height = showMistral ? GridLength.Auto : new GridLength(0);
+        }
+        else if (showMistral)
+        {
+            SetWidgetHeight(290);
+            CodexRow.Height = new GridLength(0);
+            ClaudeRow.Height = new GridLength(0);
+            MistralRow.Height = new GridLength(1, GridUnitType.Star);
         }
         else
         {
             SetWidgetHeight(132);
             CodexRow.Height = new GridLength(0);
             ClaudeRow.Height = new GridLength(0);
+            MistralRow.Height = new GridLength(0);
         }
     }
 
@@ -295,7 +355,8 @@ public partial class MainWindow : Window
                 : ThemeService.DefaultTheme,
             ShowCodex = ShowCodexCheckBox.IsChecked == true,
             ShowClaude = ShowClaudeCheckBox.IsChecked == true,
-            ShowClaudeModels = ShowClaudeModelsCheckBox.IsChecked == true
+            ShowClaudeModels = ShowClaudeModelsCheckBox.IsChecked == true,
+            ShowMistral = ShowMistralCheckBox.IsChecked == true
         };
         WidgetSettingsService.Save(_settings);
     }

@@ -1,0 +1,68 @@
+<Window x:Class="UsageWidget.MistralLoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="{DynamicResource mistralLoginTitle}"
+        Icon="Assets/AppIcon.ico"
+        Width="1040"
+        Height="760"
+        MinWidth="720"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{StaticResource UiFont}"
+        Loaded="Window_Loaded">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="18,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="{DynamicResource mistralLoginHeading}"
+                           FontSize="17" FontWeight="SemiBold" />
+                <TextBlock x:Name="StatusTextBlock"
+                           Text="{DynamicResource mistralLoginLoading}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           FontSize="11" Margin="0,4,0,0" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Style="{StaticResource CompactButtonStyle}"
+                    Content="{DynamicResource mistralOpenSubscription}"
+                    Click="OpenSubscriptionButton_Click" />
+        </Grid>
+
+        <Border Grid.Row="1" Margin="14,0" CornerRadius="12" ClipToBounds="True"
+                Background="White" BorderBrush="{DynamicResource SettingsBorderBrush}"
+                BorderThickness="1">
+            <wv2:WebView2 x:Name="LoginWebView" />
+        </Border>
+
+        <Grid Grid.Row="2" Margin="18,12,18,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{DynamicResource mistralLoginPrivacy}"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Margin="0,0,18,0" />
+            <Button Grid.Column="1" Margin="0,0,8,0"
+                    Style="{StaticResource CompactButtonStyle}"
+                    Content="{DynamicResource cancelLabel}"
+                    Click="CancelButton_Click" />
+            <Button x:Name="CompleteButton" Grid.Column="2"
+                    Padding="15,7" IsEnabled="False"
+                    Content="{DynamicResource mistralLoginComplete}"
+                    Click="CompleteButton_Click" />
+        </Grid>
+    </Grid>
+</Window>

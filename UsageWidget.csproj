@@ -8,9 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>UsageWidget</AssemblyName>
     <RootNamespace>UsageWidget</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <Authors>Axel MONTZAMIR</Authors>
-    <Description>A compact Windows 11 widget for Codex and Claude Code usage limits.</Description>
+    <Description>A compact Windows 11 widget for Codex, Claude Code, and Mistral API usage limits.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>
@@ -22,7 +22,12 @@
 
   <ItemGroup>
     <Resource Include="Assets\AppIcon.ico" />
+    <Resource Include="Assets\MistralIcon.png" />
     <EmbeddedResource Include="Locales\*.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
   </ItemGroup>
 
 </Project>
